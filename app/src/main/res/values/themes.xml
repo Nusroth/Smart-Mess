@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SmartMess" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/teal</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorPrimaryContainer">@color/teal_container</item>
+        <item name="colorOnPrimaryContainer">#0F2423</item>
+        <item name="colorSecondary">@color/leaf</item>
+        <item name="colorOnSecondary">@android:color/white</item>
+        <item name="colorSecondaryContainer">#D8F0D2</item>
+        <item name="colorOnSecondaryContainer">#0E2A0B</item>
+        <item name="colorTertiary">#7A5A2B</item>
+        <item name="colorTertiaryContainer">@color/wheat</item>
+        <item name="android:statusBarColor">@color/teal</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

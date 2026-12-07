@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- taken from the Smart Mess logo: slate teal, leaf green, wheat -->
+    <color name="teal">#365251</color>
+    <color name="teal_light">#9CC3BF</color>
+    <color name="teal_container">#D3E6E3</color>
+    <color name="teal_container_dark">#1E3332</color>
+    <color name="leaf">#3E8E35</color>
+    <color name="leaf_light">#8FD683</color>
+    <color name="wheat">#EBD3AE</color>
+    <color name="launcher_background">#EBD3AE</color>
+
+    <color name="positive">#2E7D32</color>
+    <color name="negative">#C62828</color>
+    <color name="muted">#7A8584</color>
+</resources>

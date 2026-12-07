@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/tab_dashboard" android:icon="@drawable/ic_dashboard" android:title="@string/tab_dashboard" />
+    <item android:id="@+id/tab_meals" android:icon="@drawable/ic_meal" android:title="@string/tab_meals" />
+    <item android:id="@+id/tab_expenses" android:icon="@drawable/ic_cart" android:title="@string/tab_expenses" />
+    <item android:id="@+id/tab_deposits" android:icon="@drawable/ic_wallet" android:title="@string/tab_deposits" />
+    <item android:id="@+id/tab_members" android:icon="@drawable/ic_people" android:title="@string/tab_members" />
+</menu>
