@@ -24,7 +24,7 @@ import com.nusroth.smartmess.R;
 import com.nusroth.smartmess.core.Deposit;
 import com.nusroth.smartmess.core.Member;
 import com.nusroth.smartmess.core.Money;
-import com.nusroth.smartmess.data.MessRepository;
+import com.nusroth.smartmess.data.MessStore;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -34,7 +34,8 @@ import java.util.Map;
 
 /** Money members hand to the manager for the mess fund. */
 public class DepositsFragment extends Fragment implements MainActivity.Refreshable {
-    private MessRepository repo;
+    private final MessStore store = MessStore.get();
+    private ExtendedFloatingActionButton fab;
     private RowAdapter adapter;
     private RecyclerView list;
     private TextView empty, header;
@@ -44,18 +45,18 @@ public class DepositsFragment extends Fragment implements MainActivity.Refreshab
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         View v = inflater.inflate(R.layout.fragment_list, container, false);
-        repo = MessRepository.get(requireContext());
         list = v.findViewById(R.id.list);
         empty = v.findViewById(R.id.empty);
         header = v.findViewById(R.id.header);
         empty.setText(R.string.deposits_empty);
 
         adapter = new RowAdapter(row -> {
-            for (Deposit d : deposits) if (d.id == row.id) edit(d);
+            if (!store.isAdmin()) return;
+            for (Deposit d : deposits) if (d.id.equals(row.id)) edit(d);
         });
         list.setAdapter(adapter);
 
-        ExtendedFloatingActionButton fab = v.findViewById(R.id.fab);
+        fab = v.findViewById(R.id.fab);
         fab.setText(R.string.add_deposit);
         fab.setOnClickListener(x -> edit(null));
         return v;
@@ -73,9 +74,12 @@ public class DepositsFragment extends Fragment implements MainActivity.Refreshab
 
     @Override
     public void refresh() {
+        if (!Ui.ready(this)) return;
+        fab.setVisibility(store.isAdmin() ? View.VISIBLE : View.GONE);
+        adapter.setClickable(store.isAdmin());
         deposits.clear();
-        deposits.addAll(repo.deposits(month()));
-        Map<Long, String> names = Ui.names(repo.members());
+        deposits.addAll(store.data().deposits(month()));
+        Map<String, String> names = store.data().names();
         long total = 0;
         List<RowAdapter.Row> rows = new ArrayList<>();
         for (Deposit d : deposits) {
@@ -90,10 +94,10 @@ public class DepositsFragment extends Fragment implements MainActivity.Refreshab
     }
 
     private void edit(@Nullable Deposit deposit) {
-        List<Long> ids = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
         List<String> labels = new ArrayList<>();
-        for (Member m : repo.members()) {
-            if (m.active || (deposit != null && deposit.memberId == m.id)) {
+        for (Member m : store.data().members()) {
+            if (m.active || (deposit != null && deposit.memberId.equals(m.id))) {
                 ids.add(m.id);
                 labels.add(m.name);
             }
@@ -141,13 +145,11 @@ public class DepositsFragment extends Fragment implements MainActivity.Refreshab
                 amountBox.setError(getString(R.string.error_amount));
                 return;
             }
-            long memberId = ids.get(Math.max(0, member.getSelectedItemPosition()));
-            if (deposit == null) repo.addDeposit(memberId, date[0], paisa);
-            else repo.updateDeposit(deposit.id, memberId, date[0], paisa);
+            String memberId = ids.get(Math.max(0, member.getSelectedItemPosition()));
+            store.saveDeposit(deposit == null ? null : deposit.id, memberId, date[0], paisa);
             dialog.dismiss();
             MainActivity a = (MainActivity) requireActivity();
             if (!YearMonth.from(date[0]).equals(a.month())) a.setMonth(YearMonth.from(date[0]));
-            else refresh();
         });
 
         if (deposit != null) {
@@ -155,8 +157,7 @@ public class DepositsFragment extends Fragment implements MainActivity.Refreshab
                 dialog.dismiss();
                 Ui.confirm(requireContext(), getString(R.string.confirm_delete_deposit),
                         getString(R.string.delete), () -> {
-                            repo.deleteDeposit(deposit.id);
-                            refresh();
+                            store.deleteDeposit(deposit.id);
                         });
             });
         }

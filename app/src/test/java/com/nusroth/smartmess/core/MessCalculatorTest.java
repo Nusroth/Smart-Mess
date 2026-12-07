@@ -17,11 +17,11 @@ import org.junit.Test;
 public class MessCalculatorTest {
     private static final LocalDate D = LocalDate.of(2026, 12, 1);
 
-    private static Member m(long id, String name) { return new Member(id, name, "", true); }
+    private static Member m(long id, String name) { return new Member(String.valueOf(id), name, "", true, null); }
 
-    private static Map<Long, Double> meals(double... pairs) {
-        Map<Long, Double> map = new HashMap<>();
-        for (int i = 0; i < pairs.length; i += 2) map.put((long) pairs[i], pairs[i + 1]);
+    private static Map<String, Double> meals(double... pairs) {
+        Map<String, Double> map = new HashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) map.put(String.valueOf((long) pairs[i]), pairs[i + 1]);
         return map;
     }
 
@@ -35,10 +35,10 @@ public class MessCalculatorTest {
     public void mealRateAndShares() {
         List<Member> members = Arrays.asList(m(1, "A"), m(2, "B"), m(3, "C"));
         List<Expense> ex = Arrays.asList(
-                new Expense(1, Expense.Kind.BAZAR, D, 300000, "rice", null),
-                new Expense(2, Expense.Kind.BILL, D, 90000, "gas", null));
+                new Expense("1", Expense.Kind.BAZAR, D, 300000, "rice", null),
+                new Expense("2", Expense.Kind.BILL, D, 90000, "gas", null));
         List<Deposit> dep = Arrays.asList(
-                new Deposit(1, 1, D, 200000), new Deposit(2, 2, D, 100000), new Deposit(3, 3, D, 100000));
+                new Deposit("1", "1", D, 200000), new Deposit("2", "2", D, 100000), new Deposit("3", "3", D, 100000));
         MonthReport r = MessCalculator.calculate(members, meals(1, 30, 2, 20, 3, 10), ex, dep);
 
         assertEquals(60.0, r.totalMeals, 0);
@@ -56,8 +56,8 @@ public class MessCalculatorTest {
     public void roundingAddsUpExactly() {
         List<Member> members = Arrays.asList(m(1, "A"), m(2, "B"), m(3, "C"));
         List<Expense> ex = Arrays.asList(
-                new Expense(1, Expense.Kind.BAZAR, D, 100000, "", null),
-                new Expense(2, Expense.Kind.BILL, D, 100, "", null));
+                new Expense("1", Expense.Kind.BAZAR, D, 100000, "", null),
+                new Expense("2", Expense.Kind.BILL, D, 100, "", null));
         MonthReport r = MessCalculator.calculate(members, meals(1, 1, 2, 1, 3, 1), ex, Collections.emptyList());
         long meal = 0, bill = 0;
         for (MonthReport.Line l : r.lines) { meal += l.mealCost; bill += l.billShare; }
@@ -70,7 +70,7 @@ public class MessCalculatorTest {
     @Test
     public void halfMeals() {
         List<Member> members = Arrays.asList(m(1, "A"), m(2, "B"));
-        List<Expense> ex = Collections.singletonList(new Expense(1, Expense.Kind.BAZAR, D, 40000, "", null));
+        List<Expense> ex = Collections.singletonList(new Expense("1", Expense.Kind.BAZAR, D, 40000, "", null));
         MonthReport r = MessCalculator.calculate(members, meals(1, 1.5, 2, 2.5), ex, Collections.emptyList());
         assertEquals(4.0, r.totalMeals, 0);
         assertEquals(15000, r.lines.get(0).mealCost);
@@ -80,23 +80,23 @@ public class MessCalculatorTest {
     @Test
     public void personalPaymentCountsAsPaid() {
         List<Member> members = Arrays.asList(m(1, "A"), m(2, "B"));
-        List<Expense> ex = Collections.singletonList(new Expense(1, Expense.Kind.BAZAR, D, 100000, "", 1L));
+        List<Expense> ex = Collections.singletonList(new Expense("1", Expense.Kind.BAZAR, D, 100000, "", "1"));
         MonthReport r = MessCalculator.calculate(members, meals(1, 5, 2, 5), ex, Collections.emptyList());
         assertEquals(50000, r.lines.get(0).balance);
         assertEquals(-50000, r.lines.get(1).balance);
         assertEquals(0, r.fundBalance);
         assertEquals(1, r.transfers.size());
         MonthReport.Transfer t = r.transfers.get(0);
-        assertEquals(Long.valueOf(2), t.fromId);
-        assertEquals(Long.valueOf(1), t.toId);
+        assertEquals("2", t.fromId);
+        assertEquals("1", t.toId);
         assertEquals(50000, t.amount);
     }
 
     @Test
     public void fundPaysBackLeftoverCash() {
         List<Member> members = Arrays.asList(m(1, "A"), m(2, "B"));
-        List<Expense> ex = Collections.singletonList(new Expense(1, Expense.Kind.BAZAR, D, 60000, "", null));
-        List<Deposit> dep = Arrays.asList(new Deposit(1, 1, D, 50000), new Deposit(2, 2, D, 50000));
+        List<Expense> ex = Collections.singletonList(new Expense("1", Expense.Kind.BAZAR, D, 60000, "", null));
+        List<Deposit> dep = Arrays.asList(new Deposit("1", "1", D, 50000), new Deposit("2", "2", D, 50000));
         MonthReport r = MessCalculator.calculate(members, meals(1, 3, 2, 3), ex, dep);
         assertEquals(40000, r.fundBalance);
         assertEquals(2, r.transfers.size());
@@ -111,16 +111,16 @@ public class MessCalculatorTest {
         List<Member> members = new ArrayList<>();
         for (long i = 1; i <= 6; i++) members.add(m(i, "M" + i));
         List<Expense> ex = Arrays.asList(
-                new Expense(1, Expense.Kind.BAZAR, D, 812345, "", null),
-                new Expense(2, Expense.Kind.BAZAR, D, 123456, "", 3L),
-                new Expense(3, Expense.Kind.BILL, D, 250001, "", 5L),
-                new Expense(4, Expense.Kind.BILL, D, 70000, "", null));
-        List<Deposit> dep = Arrays.asList(new Deposit(1, 1, D, 300000), new Deposit(2, 2, D, 150000),
-                new Deposit(3, 4, D, 420000), new Deposit(4, 6, D, 5000));
+                new Expense("1", Expense.Kind.BAZAR, D, 812345, "", null),
+                new Expense("2", Expense.Kind.BAZAR, D, 123456, "", "3"),
+                new Expense("3", Expense.Kind.BILL, D, 250001, "", "5"),
+                new Expense("4", Expense.Kind.BILL, D, 70000, "", null));
+        List<Deposit> dep = Arrays.asList(new Deposit("1", "1", D, 300000), new Deposit("2", "2", D, 150000),
+                new Deposit("3", "4", D, 420000), new Deposit("4", "6", D, 5000));
         MonthReport r = MessCalculator.calculate(members, meals(1, 40, 2, 31.5, 3, 12, 4, 60, 5, 0.5, 6, 22), ex, dep);
         assertEquals(r.fundBalance, sumBalances(r));
 
-        Map<Long, Long> bal = new HashMap<>();
+        Map<String, Long> bal = new HashMap<>();
         for (MonthReport.Line l : r.lines) bal.put(l.member.id, l.balance);
         long fund = -r.fundBalance;
         for (MonthReport.Transfer t : r.transfers) {
@@ -135,8 +135,8 @@ public class MessCalculatorTest {
 
     @Test
     public void inactiveMemberWithNoActivityIsSkipped() {
-        List<Member> members = Arrays.asList(m(1, "A"), new Member(2, "Gone", "", false));
-        List<Expense> ex = Collections.singletonList(new Expense(1, Expense.Kind.BILL, D, 10000, "", null));
+        List<Member> members = Arrays.asList(m(1, "A"), new Member("2", "Gone", "", false, null));
+        List<Expense> ex = Collections.singletonList(new Expense("1", Expense.Kind.BILL, D, 10000, "", null));
         MonthReport r = MessCalculator.calculate(members, meals(1, 2), ex, Collections.emptyList());
         assertEquals(1, r.lines.size());
         assertEquals(10000, r.lines.get(0).billShare);

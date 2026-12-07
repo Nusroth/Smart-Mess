@@ -17,13 +17,13 @@ import java.util.List;
 final class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
 
     static final class Row {
-        final long id;
+        final String id;
         final String title;
         final String subtitle;
         final String amount;
         final int amountColor; // 0 = default text color
 
-        Row(long id, String title, String subtitle, String amount, int amountColor) {
+        Row(String id, String title, String subtitle, String amount, int amountColor) {
             this.id = id;
             this.title = title;
             this.subtitle = subtitle;
@@ -38,9 +38,15 @@ final class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
 
     private final List<Row> rows = new ArrayList<>();
     private final OnRowClick onClick;
+    private boolean clickable = true;
 
     RowAdapter(OnRowClick onClick) {
         this.onClick = onClick;
+    }
+
+    /** Rows open on tap only when the user may edit them. */
+    void setClickable(boolean on) {
+        clickable = on;
     }
 
     void submit(List<Row> newRows) {
@@ -65,8 +71,9 @@ final class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
         h.amount.setText(r.amount);
         if (r.amountColor != 0) h.amount.setTextColor(r.amountColor);
         else h.amount.setTextColor(h.defaultAmountColor);
-        h.itemView.setOnClickListener(onClick == null ? null : v -> onClick.onClick(r));
-        h.itemView.setClickable(onClick != null);
+        boolean tappable = onClick != null && clickable;
+        h.itemView.setOnClickListener(tappable ? v -> onClick.onClick(r) : null);
+        h.itemView.setClickable(tappable);
     }
 
     @Override

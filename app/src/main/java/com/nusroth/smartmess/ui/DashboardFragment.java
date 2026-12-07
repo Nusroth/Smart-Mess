@@ -15,28 +15,25 @@ import androidx.fragment.app.Fragment;
 import com.nusroth.smartmess.R;
 import com.nusroth.smartmess.core.Money;
 import com.nusroth.smartmess.core.MonthReport;
-import com.nusroth.smartmess.data.MessRepository;
+import com.nusroth.smartmess.data.MessStore;
 
 import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.Map;
 
 /** The month at a glance: meal rate, totals, each member's balance and who pays whom. */
 public class DashboardFragment extends Fragment implements MainActivity.Refreshable {
-    private MessRepository repo;
+    private final MessStore store = MessStore.get();
     private View content, empty;
     private TextView rate, meals, bazar, bills, deposits, cash, cashLabel;
     private LinearLayout balances, settle;
     private TextView settleEmpty;
     private MonthReport report;
-    private Map<Long, String> names;
+    private Map<String, String> names;
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         View v = inflater.inflate(R.layout.fragment_dashboard, container, false);
-        repo = MessRepository.get(requireContext());
         content = v.findViewById(R.id.content);
         empty = v.findViewById(R.id.empty);
         rate = v.findViewById(R.id.stat_rate);
@@ -65,8 +62,9 @@ public class DashboardFragment extends Fragment implements MainActivity.Refresha
 
     @Override
     public void refresh() {
-        report = repo.report(month());
-        names = Ui.names(repo.members());
+        if (!Ui.ready(this)) return;
+        report = store.data().report(month());
+        names = store.data().names();
 
         boolean nothing = report.lines.isEmpty() && report.bazarTotal == 0 && report.billTotal == 0
                 && report.depositTotal == 0;
@@ -118,7 +116,7 @@ public class DashboardFragment extends Fragment implements MainActivity.Refresha
         settleEmpty.setVisibility(report.transfers.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
-    private String who(Long id) {
+    private String who(String id) {
         return id == null ? getString(R.string.manager) : names.getOrDefault(id, "?");
     }
 
@@ -128,9 +126,9 @@ public class DashboardFragment extends Fragment implements MainActivity.Refresha
 
     private void share() {
         if (report == null) return;
-        String title = month().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH));
+        String title = month().format(MainActivity.MONTH_TITLE);
         StringBuilder s = new StringBuilder();
-        s.append(getString(R.string.share_title, title)).append("\n\n");
+        s.append(getString(R.string.share_title, store.messName(), title)).append("\n\n");
         s.append(getString(R.string.share_totals, Money.meals(report.totalMeals), Money.format(report.bazarTotal),
                 Money.rate(report.mealRate), Money.format(report.billTotal), Money.format(report.depositTotal))).append("\n\n");
         for (MonthReport.Line l : report.lines) {
@@ -148,7 +146,7 @@ public class DashboardFragment extends Fragment implements MainActivity.Refresha
         }
         Intent send = new Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
-                .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.share_title, title))
+                .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.share_title, store.messName(), title))
                 .putExtra(Intent.EXTRA_TEXT, s.toString().trim());
         startActivity(Intent.createChooser(send, getString(R.string.share)));
     }

@@ -24,7 +24,7 @@ import com.nusroth.smartmess.R;
 import com.nusroth.smartmess.core.Expense;
 import com.nusroth.smartmess.core.Member;
 import com.nusroth.smartmess.core.Money;
-import com.nusroth.smartmess.data.MessRepository;
+import com.nusroth.smartmess.data.MessStore;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -34,7 +34,8 @@ import java.util.Map;
 
 /** Bazar (food shopping, shared by meals) and bills (rent, gas, internet..., shared equally). */
 public class ExpensesFragment extends Fragment implements MainActivity.Refreshable {
-    private MessRepository repo;
+    private final MessStore store = MessStore.get();
+    private ExtendedFloatingActionButton fab;
     private RowAdapter adapter;
     private RecyclerView list;
     private TextView empty, header;
@@ -44,18 +45,18 @@ public class ExpensesFragment extends Fragment implements MainActivity.Refreshab
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         View v = inflater.inflate(R.layout.fragment_list, container, false);
-        repo = MessRepository.get(requireContext());
         list = v.findViewById(R.id.list);
         empty = v.findViewById(R.id.empty);
         header = v.findViewById(R.id.header);
         empty.setText(R.string.expenses_empty);
 
         adapter = new RowAdapter(row -> {
-            for (Expense e : expenses) if (e.id == row.id) edit(e);
+            if (!store.isAdmin()) return;
+            for (Expense e : expenses) if (e.id.equals(row.id)) edit(e);
         });
         list.setAdapter(adapter);
 
-        ExtendedFloatingActionButton fab = v.findViewById(R.id.fab);
+        fab = v.findViewById(R.id.fab);
         fab.setText(R.string.add_expense);
         fab.setOnClickListener(x -> edit(null));
         return v;
@@ -73,9 +74,12 @@ public class ExpensesFragment extends Fragment implements MainActivity.Refreshab
 
     @Override
     public void refresh() {
+        if (!Ui.ready(this)) return;
+        fab.setVisibility(store.isAdmin() ? View.VISIBLE : View.GONE);
+        adapter.setClickable(store.isAdmin());
         expenses.clear();
-        expenses.addAll(repo.expenses(month()));
-        Map<Long, String> names = Ui.names(repo.members());
+        expenses.addAll(store.data().expenses(month()));
+        Map<String, String> names = store.data().names();
         long bazar = 0, bills = 0;
         List<RowAdapter.Row> rows = new ArrayList<>();
         for (Expense e : expenses) {
@@ -96,7 +100,7 @@ public class ExpensesFragment extends Fragment implements MainActivity.Refreshab
     }
 
     private void edit(@Nullable Expense expense) {
-        List<Member> members = repo.members();
+        List<Member> members = store.data().members();
         View form = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_expense, null, false);
         MaterialButtonToggleGroup kind = form.findViewById(R.id.kind);
         TextInputLayout amountBox = form.findViewById(R.id.amount_box);
@@ -106,12 +110,12 @@ public class ExpensesFragment extends Fragment implements MainActivity.Refreshab
         Spinner payer = form.findViewById(R.id.payer);
 
         // payer choices: the fund first, then members (inactive ones only if they paid this one)
-        List<Long> payerIds = new ArrayList<>();
+        List<String> payerIds = new ArrayList<>();
         List<String> payerNames = new ArrayList<>();
         payerIds.add(null);
         payerNames.add(getString(R.string.mess_fund));
         for (Member m : members) {
-            if (m.active || (expense != null && expense.paidBy != null && expense.paidBy == m.id)) {
+            if (m.active || (expense != null && m.id.equals(expense.paidBy))) {
                 payerIds.add(m.id);
                 payerNames.add(m.name);
             }
@@ -152,9 +156,8 @@ public class ExpensesFragment extends Fragment implements MainActivity.Refreshab
                 return;
             }
             Expense.Kind k = kind.getCheckedButtonId() == R.id.kind_bill ? Expense.Kind.BILL : Expense.Kind.BAZAR;
-            Long paidBy = payerIds.get(Math.max(0, payer.getSelectedItemPosition()));
-            if (expense == null) repo.addExpense(k, date[0], paisa, MembersFragment.text(note), paidBy);
-            else repo.updateExpense(expense.id, k, date[0], paisa, MembersFragment.text(note), paidBy);
+            String paidBy = payerIds.get(Math.max(0, payer.getSelectedItemPosition()));
+            store.saveExpense(expense == null ? null : expense.id, k, date[0], paisa, MembersFragment.text(note), paidBy);
             dialog.dismiss();
             afterSave(date[0]);
         });
@@ -164,8 +167,7 @@ public class ExpensesFragment extends Fragment implements MainActivity.Refreshab
                 dialog.dismiss();
                 Ui.confirm(requireContext(), getString(R.string.confirm_delete_expense),
                         getString(R.string.delete), () -> {
-                            repo.deleteExpense(expense.id);
-                            refresh();
+                            store.deleteExpense(expense.id);
                         });
             });
         }
@@ -177,9 +179,9 @@ public class ExpensesFragment extends Fragment implements MainActivity.Refreshab
         return YearMonth.from(today).equals(month()) ? today : month().atDay(1);
     }
 
+    /** Shows the month the expense was saved in. */
     private void afterSave(LocalDate date) {
         MainActivity a = (MainActivity) requireActivity();
         if (!YearMonth.from(date).equals(a.month())) a.setMonth(YearMonth.from(date));
-        else refresh();
     }
 }

@@ -5,16 +5,14 @@ import android.content.Context;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.fragment.app.Fragment;
+
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.nusroth.smartmess.R;
-import com.nusroth.smartmess.core.Member;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.function.Consumer;
 
 /** Small helpers shared by the screens. */
@@ -37,10 +35,10 @@ final class Ui {
                 .show();
     }
 
-    static Map<Long, String> names(List<Member> members) {
-        Map<Long, String> out = new HashMap<>();
-        for (Member m : members) out.put(m.id, m.name);
-        return out;
+    /** False until the mess has loaded (the screen is then refreshed again). */
+    static boolean ready(Fragment f) {
+        return f.isAdded() && f.getView() != null && f.getActivity() instanceof MainActivity
+                && ((MainActivity) f.getActivity()).isReady();
     }
 
     /** Shows the empty message when there is nothing in the list. */

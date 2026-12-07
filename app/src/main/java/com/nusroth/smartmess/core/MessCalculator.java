@@ -22,9 +22,9 @@ import java.util.Map;
 public final class MessCalculator {
     private MessCalculator() { }
 
-    public static MonthReport calculate(List<Member> members, Map<Long, Double> mealsByMember,
+    public static MonthReport calculate(List<Member> members, Map<String, Double> mealsByMember,
                                         List<Expense> expenses, List<Deposit> deposits) {
-        Map<Long, Long> deposited = new HashMap<>();
+        Map<String, Long> deposited = new HashMap<>();
         long depositTotal = 0;
         for (Deposit d : deposits) {
             deposited.merge(d.memberId, d.amountPaisa, Long::sum);
@@ -32,7 +32,7 @@ public final class MessCalculator {
         }
 
         long bazar = 0, bills = 0, paidFromFund = 0;
-        Map<Long, Long> personal = new HashMap<>();
+        Map<String, Long> personal = new HashMap<>();
         for (Expense e : expenses) {
             if (e.kind == Expense.Kind.BAZAR) bazar += e.amountPaisa; else bills += e.amountPaisa;
             if (e.paidBy == null) paidFromFund += e.amountPaisa;
@@ -130,7 +130,7 @@ public final class MessCalculator {
         return out;
     }
 
-    private static Long idOf(List<MonthReport.Line> lines, long index) {
+    private static String idOf(List<MonthReport.Line> lines, long index) {
         return index < 0 ? null : lines.get((int) index).member.id;
     }
 }

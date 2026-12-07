@@ -32,11 +32,11 @@ public final class MonthReport {
 
     /** "from pays to amount". A null id means the mess fund (cash with the manager). */
     public static final class Transfer {
-        public final Long fromId;
-        public final Long toId;
+        public final String fromId;
+        public final String toId;
         public final long amount;
 
-        Transfer(Long fromId, Long toId, long amount) {
+        Transfer(String fromId, String toId, long amount) {
             this.fromId = fromId;
             this.toId = toId;
             this.amount = amount;

@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older: back up the mess database with the phone's Google backup. -->
-<full-backup-content>
-    <include domain="database" path="smart_mess.db" />
-</full-backup-content>

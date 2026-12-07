@@ -14,4 +14,10 @@
         <item name="android:statusBarColor">@color/teal</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+
+    <!-- sign-in screens: plain background, status bar icons that show on it -->
+    <style name="Theme.SmartMess.Plain">
+        <item name="android:statusBarColor">?android:attr/colorBackground</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
 </resources>

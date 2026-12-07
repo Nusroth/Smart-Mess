@@ -1,0 +1,72 @@
+rules_version = '2';
+
+// Smart Mess: who can read and change what.
+// Paste this into Firebase console > Firestore Database > Rules, then Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // the signed-in user belongs to this mess
+    function inMess(messId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && profile().get('messId', '') == messId;
+    }
+
+    // the signed-in user is this mess's manager
+    function isManager(messId) {
+      return inMess(messId) && profile().get('role', '') == 'admin';
+    }
+
+    // Each person's own profile. Nobody can make themselves manager of a mess they don't own.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && (request.resource.data.get('role', 'member') != 'admin'
+            || getAfter(/databases/$(database)/documents/messes/$(request.resource.data.messId)).data.ownerUid == uid);
+      allow delete: if false;
+    }
+
+    match /messes/{messId} {
+      // anyone signed in can look up a mess by its code (needed to join)
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isManager(messId) && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if false;
+
+      match /members/{memberId} {
+        allow read: if inMess(messId);
+        // the manager adds people; a new user adds only themselves when joining
+        allow create: if isManager(messId)
+          || (signedIn() && memberId == request.auth.uid && request.resource.data.uid == request.auth.uid);
+        allow update, delete: if isManager(messId);
+      }
+
+      match /meals/{mealId} {
+        allow read: if inMess(messId);
+        // the manager ticks anyone's meals; a member only their own (meal ids start with the member id)
+        allow write: if isManager(messId)
+          || (inMess(messId) && mealId.matches(request.auth.uid + '_.*')
+              && (request.resource == null || request.resource.data.memberId == request.auth.uid));
+      }
+
+      match /expenses/{id} {
+        allow read: if inMess(messId);
+        allow write: if isManager(messId);
+      }
+
+      match /deposits/{id} {
+        allow read: if inMess(messId);
+        allow write: if isManager(messId);
+      }
+    }
+  }
+}

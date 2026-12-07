@@ -19,34 +19,36 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.nusroth.smartmess.R;
 import com.nusroth.smartmess.core.Member;
-import com.nusroth.smartmess.data.MessRepository;
+import com.nusroth.smartmess.data.MessStore;
 
 import java.util.ArrayList;
 import java.util.List;
 
+/** Everyone in the mess. Only the manager can add, edit or remove people. */
 public class MembersFragment extends Fragment implements MainActivity.Refreshable {
-    private MessRepository repo;
+    private final MessStore store = MessStore.get();
     private RowAdapter adapter;
     private RecyclerView list;
     private TextView empty, header;
+    private ExtendedFloatingActionButton fab;
     private final List<Member> members = new ArrayList<>();
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         View v = inflater.inflate(R.layout.fragment_list, container, false);
-        repo = MessRepository.get(requireContext());
         list = v.findViewById(R.id.list);
         empty = v.findViewById(R.id.empty);
         header = v.findViewById(R.id.header);
         empty.setText(R.string.members_empty);
 
         adapter = new RowAdapter(row -> {
-            for (Member m : members) if (m.id == row.id) edit(m);
+            if (!store.isAdmin()) return;
+            for (Member m : members) if (m.id.equals(row.id)) edit(m);
         });
         list.setAdapter(adapter);
 
-        ExtendedFloatingActionButton fab = v.findViewById(R.id.fab);
+        fab = v.findViewById(R.id.fab);
         fab.setText(R.string.add_member);
         fab.setOnClickListener(x -> edit(null));
         return v;
@@ -60,19 +62,27 @@ public class MembersFragment extends Fragment implements MainActivity.Refreshabl
 
     @Override
     public void refresh() {
+        if (!Ui.ready(this)) return;
+        boolean admin = store.isAdmin();
+        fab.setVisibility(admin ? View.VISIBLE : View.GONE);
+        adapter.setClickable(admin);
+
         members.clear();
-        members.addAll(repo.members());
+        members.addAll(store.data().members());
         int active = 0;
         List<RowAdapter.Row> rows = new ArrayList<>();
         for (Member m : members) {
             if (m.active) active++;
-            String sub = m.phone.isEmpty() ? "" : m.phone;
-            rows.add(new RowAdapter.Row(m.id, m.name, sub,
+            List<String> sub = new ArrayList<>();
+            if (!m.phone.isEmpty()) sub.add(m.phone);
+            sub.add(getString(m.hasAccount() ? R.string.uses_app : R.string.no_app));
+            rows.add(new RowAdapter.Row(m.id, m.name, String.join(", ", sub),
                     getString(m.active ? R.string.status_active : R.string.status_inactive),
                     m.active ? 0 : requireContext().getColor(R.color.muted)));
         }
         adapter.submit(rows);
-        header.setText(getString(R.string.members_header, active, members.size()));
+        header.setText(admin ? getString(R.string.members_header, active, members.size())
+                : getString(R.string.members_header_member, active, members.size()));
         header.setVisibility(members.isEmpty() ? View.GONE : View.VISIBLE);
         Ui.empty(list, empty, members.isEmpty());
     }
@@ -106,30 +116,25 @@ public class MembersFragment extends Fragment implements MainActivity.Refreshabl
                 nameBox.setError(getString(R.string.error_name));
                 return;
             }
-            if (member == null) repo.addMember(n, text(phone));
-            else repo.updateMember(member.id, n, text(phone), active.isChecked());
+            if (member == null) store.addMember(n, text(phone));
+            else store.updateMember(member.id, n, text(phone), active.isChecked());
             dialog.dismiss();
-            refresh();
         });
 
         if (member != null) {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(x -> {
                 dialog.dismiss();
-                if (repo.memberHasRecords(member.id)) {
+                if (member.hasAccount() || store.data().memberHasRecords(member.id)) {
                     new MaterialAlertDialogBuilder(requireContext())
-                            .setMessage(getString(R.string.member_has_records, member.name))
+                            .setMessage(getString(member.hasAccount() ? R.string.member_has_account : R.string.member_has_records,
+                                    member.name))
                             .setNegativeButton(R.string.cancel, null)
-                            .setPositiveButton(R.string.mark_inactive, (d, w) -> {
-                                repo.updateMember(member.id, member.name, member.phone, false);
-                                refresh();
-                            })
+                            .setPositiveButton(R.string.mark_inactive, (d, w) ->
+                                    store.updateMember(member.id, member.name, member.phone, false))
                             .show();
                 } else {
                     Ui.confirm(requireContext(), getString(R.string.confirm_delete_member, member.name),
-                            getString(R.string.delete), () -> {
-                                repo.deleteMember(member.id);
-                                refresh();
-                            });
+                            getString(R.string.delete), () -> store.deleteMember(member.id));
                 }
             });
         }

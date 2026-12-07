@@ -11,51 +11,58 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.chip.Chip;
 import com.google.android.material.snackbar.Snackbar;
 import com.nusroth.smartmess.R;
+import com.nusroth.smartmess.core.MealEntry;
 import com.nusroth.smartmess.core.Member;
-import com.nusroth.smartmess.core.Money;
-import com.nusroth.smartmess.data.MessRepository;
+import com.nusroth.smartmess.core.MessData;
+import com.nusroth.smartmess.data.MessStore;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Meals for one day: each member gets a - / + stepper in half-meal steps. */
+/**
+ * Meals for one day: breakfast, lunch and dinner for each member.
+ * The manager can tick anyone; a member can tick only their own row.
+ */
 public class MealsFragment extends Fragment implements MainActivity.Refreshable {
-    private static final double STEP = 0.5;
-    private static final double MAX = 10;
-
-    private MessRepository repo;
+    private final MessStore store = MessStore.get();
     private LocalDate day;
-    private TextView dayTitle, dayTotal, monthTotal, empty;
+    private TextView dayTitle, countBreakfast, countLunch, countDinner, countTotal, monthTotal, empty;
+    private View copyYesterday;
     private RecyclerView list;
     private final List<Member> members = new ArrayList<>();
-    private Map<Long, Double> counts;
+    private Map<String, MealEntry> entries = new HashMap<>();
     private final Adapter adapter = new Adapter();
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         View v = inflater.inflate(R.layout.fragment_meals, container, false);
-        repo = MessRepository.get(requireContext());
         dayTitle = v.findViewById(R.id.day_title);
-        dayTotal = v.findViewById(R.id.day_total);
+        countBreakfast = v.findViewById(R.id.count_breakfast);
+        countLunch = v.findViewById(R.id.count_lunch);
+        countDinner = v.findViewById(R.id.count_dinner);
+        countTotal = v.findViewById(R.id.count_total);
         monthTotal = v.findViewById(R.id.month_total);
         empty = v.findViewById(R.id.empty);
         list = v.findViewById(R.id.list);
         list.setAdapter(adapter);
+        copyYesterday = v.findViewById(R.id.copy_yesterday);
 
         v.findViewById(R.id.day_prev).setOnClickListener(x -> setDay(day.minusDays(1)));
         v.findViewById(R.id.day_next).setOnClickListener(x -> setDay(day.plusDays(1)));
         dayTitle.setOnClickListener(x -> Ui.pickDate(requireContext(), day, this::setDay));
-        v.findViewById(R.id.copy_yesterday).setOnClickListener(x -> {
-            int n = repo.copyPreviousDay(day);
-            load();
-            Snackbar.make(v, n == 0 ? getString(R.string.nothing_to_copy) : getString(R.string.copied_meals, n),
-                    Snackbar.LENGTH_SHORT).show();
+        copyYesterday.setOnClickListener(x -> {
+            List<MealEntry> copy = store.data().copyFromPreviousDay(day);
+            store.setMeals(copy);
+            Snackbar.make(v, copy.isEmpty() ? getString(R.string.nothing_to_copy)
+                    : getString(R.string.copied_meals, copy.size()), Snackbar.LENGTH_SHORT).show();
         });
         return v;
     }
@@ -70,9 +77,10 @@ public class MealsFragment extends Fragment implements MainActivity.Refreshable 
         return ((MainActivity) requireActivity()).month();
     }
 
-    /** Called when the month changes: jump to today if it is in that month, else the 1st. */
+    /** Runs when the month or the data changes. Keeps the chosen day if it is still in the month. */
     @Override
     public void refresh() {
+        if (!Ui.ready(this)) return;
         YearMonth m = month();
         if (day == null || !YearMonth.from(day).equals(m)) {
             LocalDate today = LocalDate.now();
@@ -83,46 +91,57 @@ public class MealsFragment extends Fragment implements MainActivity.Refreshable 
 
     private void setDay(LocalDate d) {
         day = d;
-        YearMonth m = YearMonth.from(d);
         MainActivity a = (MainActivity) requireActivity();
-        if (!m.equals(a.month())) {
-            a.setMonth(m); // keeps the month bar in step; it calls refresh(), which keeps this day
+        if (!YearMonth.from(d).equals(a.month())) {
+            a.setMonth(YearMonth.from(d)); // it calls refresh(), which keeps this day
             return;
         }
         load();
     }
 
     private void load() {
-        counts = repo.mealsOn(day);
+        MessData data = store.data();
+        entries = data.mealsOn(day);
         members.clear();
-        // active members, plus inactive ones who already have meals on this day
-        for (Member m : repo.members()) {
-            if (m.active || counts.containsKey(m.id)) members.add(m);
+        // active members, plus anyone who already has meals on this day
+        for (Member m : data.members()) {
+            if (m.active || entries.containsKey(m.id)) members.add(m);
+        }
+        // a member sees their own row first
+        for (int i = 0; i < members.size(); i++) {
+            if (!store.isAdmin() && store.canEditMeals(members.get(i))) {
+                members.add(0, members.remove(i));
+                break;
+            }
         }
         dayTitle.setText(day.format(Ui.DAY_WITH_WEEKDAY));
+        copyYesterday.setVisibility(store.isAdmin() ? View.VISIBLE : View.GONE);
         adapter.notifyDataSetChanged();
-        updateTotals();
+
+        int[] c = data.dayCounts(day);
+        countBreakfast.setText(String.valueOf(c[0]));
+        countLunch.setText(String.valueOf(c[1]));
+        countDinner.setText(String.valueOf(c[2]));
+        countTotal.setText(String.valueOf(c[3]));
+        double monthSum = 0;
+        for (double x : data.mealTotals(month()).values()) monthSum += x;
+        monthTotal.setText(getString(R.string.month_total_meals, (int) monthSum));
+
         empty.setText(R.string.meals_empty);
         Ui.empty(list, empty, members.isEmpty());
     }
 
-    private void updateTotals() {
-        double sum = 0;
-        for (double c : counts.values()) sum += c;
-        dayTotal.setText(getString(R.string.day_total, Money.meals(sum)));
-        double monthSum = 0;
-        for (double c : repo.mealTotals(month()).values()) monthSum += c;
-        monthTotal.setText(getString(R.string.month_total_meals, Money.meals(monthSum)));
-    }
-
-    private void change(Member m, double delta) {
-        double now = counts.getOrDefault(m.id, 0.0);
-        double next = Math.max(0, Math.min(MAX, now + delta));
-        if (next == now) return;
-        repo.setMeals(m.id, day, next);
-        if (next == 0) counts.remove(m.id); else counts.put(m.id, next);
-        adapter.notifyItemChanged(members.indexOf(m));
-        updateTotals();
+    /** meal: 0 breakfast, 1 lunch, 2 dinner. */
+    private void toggle(Member m, int meal, boolean on) {
+        MealEntry old = entries.get(m.id);
+        int b = old == null ? 0 : old.breakfast;
+        int l = old == null ? 0 : old.lunch;
+        int d = old == null ? 0 : old.dinner;
+        int value = on ? 1 : 0;
+        if (meal == 0) b = value; else if (meal == 1) l = value; else d = value;
+        MealEntry next = new MealEntry(m.id, day, b, l, d);
+        if (next.isEmpty()) entries.remove(m.id); else entries.put(m.id, next);
+        store.setMeals(next);
     }
 
     private final class Adapter extends RecyclerView.Adapter<Holder> {
@@ -135,14 +154,25 @@ public class MealsFragment extends Fragment implements MainActivity.Refreshable 
         @Override
         public void onBindViewHolder(@NonNull Holder h, int position) {
             Member m = members.get(position);
-            double c = counts == null ? 0 : counts.getOrDefault(m.id, 0.0);
+            MealEntry e = entries.get(m.id);
+            boolean editable = store.canEditMeals(m);
             h.name.setText(m.name);
-            h.count.setText(Money.meals(c));
-            h.count.setAlpha(c == 0 ? 0.4f : 1f);
-            h.minus.setEnabled(c > 0);
-            h.minus.setOnClickListener(x -> change(m, -STEP));
-            h.plus.setOnClickListener(x -> change(m, STEP));
-            h.plusOne.setOnClickListener(x -> change(m, 1));
+            h.total.setText(getString(R.string.meals_count, e == null ? 0 : e.total()));
+            bind(h.breakfast, m, 0, e == null ? 0 : e.breakfast, R.string.breakfast, editable, h);
+            bind(h.lunch, m, 1, e == null ? 0 : e.lunch, R.string.lunch, editable, h);
+            bind(h.dinner, m, 2, e == null ? 0 : e.dinner, R.string.dinner, editable, h);
+        }
+
+        private void bind(Chip chip, Member m, int meal, int count, int label, boolean editable, Holder h) {
+            chip.setOnCheckedChangeListener(null);
+            chip.setChecked(count > 0);
+            chip.setText(count > 1 ? getString(R.string.meal_times, getString(label), count) : getString(label));
+            chip.setEnabled(editable);
+            chip.setOnCheckedChangeListener((button, checked) -> {
+                toggle(m, meal, checked);
+                MealEntry now = entries.get(m.id);
+                h.total.setText(getString(R.string.meals_count, now == null ? 0 : now.total()));
+            });
         }
 
         @Override
@@ -150,16 +180,16 @@ public class MealsFragment extends Fragment implements MainActivity.Refreshable 
     }
 
     static final class Holder extends RecyclerView.ViewHolder {
-        final TextView name, count;
-        final View minus, plus, plusOne;
+        final TextView name, total;
+        final Chip breakfast, lunch, dinner;
 
         Holder(View v) {
             super(v);
             name = v.findViewById(R.id.meal_name);
-            count = v.findViewById(R.id.meal_count);
-            minus = v.findViewById(R.id.meal_minus);
-            plus = v.findViewById(R.id.meal_plus);
-            plusOne = v.findViewById(R.id.meal_plus_one);
+            total = v.findViewById(R.id.meal_total);
+            breakfast = v.findViewById(R.id.chip_breakfast);
+            lunch = v.findViewById(R.id.chip_lunch);
+            dinner = v.findViewById(R.id.chip_dinner);
         }
     }
 }
