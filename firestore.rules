@@ -31,7 +31,7 @@ service cloud.firestore {
       allow create, update: if signedIn() && request.auth.uid == uid
         && (request.resource.data.get('role', 'member') != 'admin'
             || getAfter(/databases/$(database)/documents/messes/$(request.resource.data.messId)).data.ownerUid == uid);
-      allow delete: if false;
+      allow delete: if signedIn() && request.auth.uid == uid;
     }
 
     match /messes/{messId} {
@@ -40,7 +40,7 @@ service cloud.firestore {
       allow list: if false;
       allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
       allow update: if isManager(messId) && request.resource.data.ownerUid == resource.data.ownerUid;
-      allow delete: if false;
+      allow delete: if isManager(messId);
 
       match /members/{memberId} {
         allow read: if inMess(messId);
