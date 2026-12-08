@@ -47,14 +47,14 @@ manager's cash = deposits - expenses paid from the fund
 
 ## Set up and run
 
-1. **Firebase file.** Copy `google-services.json` from your Firebase project (`smart-mess-f8f6b`, Android app `edu.ewubd.smartmess`) into the `app/` folder. It is not in the repository on purpose.
+1. **Firebase file.** Copy `google-services.json` from your Firebase project (`smart-mess-7251e`, Android app `com.nusroth.smartmess`) into the `app/` folder. It is not in the repository on purpose.
 2. **Firebase console** (https://console.firebase.google.com, open the project):
    1. **Authentication > Sign-in method**: turn on **Email/Password** and **Google**.
    2. **Firestore Database**: create the database if it doesn't exist yet.
    3. **Firestore Database > Rules**: replace everything with the contents of [`firestore.rules`](firestore.rules), then click **Publish**.
-   4. **Project settings > Your apps > Android app**: add your computer's **SHA-1**. Without it, Google sign-in fails; email sign-in still works.
-      - To get the SHA-1, open the **Gradle** panel in Android Studio and run *app > Tasks > android > signingReport*, or run `./gradlew signingReport`.
-      - After adding the SHA-1, download `google-services.json` again and replace the one in `app/`.
+   4. **Project settings > Your apps > Android app > Add fingerprint**: add this SHA-1, then download `google-services.json` again and replace the one in `app/`. Without it, Google sign-in fails; email sign-in still works.
+      - `9E:33:E1:B6:D7:4A:39:39:38:C0:6A:09:2B:22:67:78:C0:6D:9D:81`
+      - It belongs to `app/debug.keystore`, a shared debug key in the repo, so every computer builds with the same SHA-1. Use your own key for a Play Store release.
 3. **Android Studio**:
    1. *File > Open* the project folder and wait for Gradle sync.
    2. Pick a phone or emulator and press **Run**. On an emulator, use one with Google Play so Google sign-in works.

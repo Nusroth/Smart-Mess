@@ -131,6 +131,10 @@ public class MealsFragment extends Fragment implements MainActivity.Refreshable 
         Ui.empty(list, empty, members.isEmpty());
     }
 
+    private String meals(int n) {
+        return getResources().getQuantityString(R.plurals.meals_count, n, n);
+    }
+
     /** meal: 0 breakfast, 1 lunch, 2 dinner. */
     private void toggle(Member m, int meal, boolean on) {
         MealEntry old = entries.get(m.id);
@@ -157,7 +161,7 @@ public class MealsFragment extends Fragment implements MainActivity.Refreshable 
             MealEntry e = entries.get(m.id);
             boolean editable = store.canEditMeals(m);
             h.name.setText(m.name);
-            h.total.setText(getString(R.string.meals_count, e == null ? 0 : e.total()));
+            h.total.setText(meals(e == null ? 0 : e.total()));
             bind(h.breakfast, m, 0, e == null ? 0 : e.breakfast, R.string.breakfast, editable, h);
             bind(h.lunch, m, 1, e == null ? 0 : e.lunch, R.string.lunch, editable, h);
             bind(h.dinner, m, 2, e == null ? 0 : e.dinner, R.string.dinner, editable, h);
@@ -171,7 +175,7 @@ public class MealsFragment extends Fragment implements MainActivity.Refreshable 
             chip.setOnCheckedChangeListener((button, checked) -> {
                 toggle(m, meal, checked);
                 MealEntry now = entries.get(m.id);
-                h.total.setText(getString(R.string.meals_count, now == null ? 0 : now.total()));
+                h.total.setText(meals(now == null ? 0 : now.total()));
             });
         }
 

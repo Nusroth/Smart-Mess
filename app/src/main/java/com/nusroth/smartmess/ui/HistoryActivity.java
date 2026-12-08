@@ -137,7 +137,7 @@ public class HistoryActivity extends AppCompatActivity implements MessStore.List
             d += e.dinner;
             rows.add(new RowAdapter.Row(e.memberId + e.date, names.getOrDefault(e.memberId, "?"),
                     e.date.format(Ui.DAY_WITH_WEEKDAY) + "\n" + which(e),
-                    getString(R.string.meals_count, e.total()), 0));
+                    getResources().getQuantityString(R.plurals.meals_count, e.total(), e.total()), 0));
         }
         adapter.submit(rows);
         summary.setText(getString(R.string.history_summary, b, l, d, b + l + d));
